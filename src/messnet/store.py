@@ -8,7 +8,7 @@ their cursor.
 import json
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -223,3 +223,37 @@ class Store:
 
     def set_meta(self, key: str, value: str) -> None:
         self.db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
+
+
+# --- looking without touching, for shell completion ---------------------------------------------
+
+def _peek(path: Path, sql: str, args: dict) -> list[str]:
+    """First column of a query on the store at PATH, which is neither created nor changed."""
+    path = Path(path).absolute()
+    # Reading in WAL mode would create the -wal and -shm files.  Without them nobody has the
+    # store open and it is complete, so it can be taken as immutable.
+    mode = "mode=ro" if path.with_name(path.name + "-wal").exists() else "immutable=1"
+    with closing(sqlite3.connect(f"{path.as_uri()}?{mode}", uri=True, timeout=0.2)) as db:
+        return [row[0] for row in db.execute(sql, args)]
+
+
+def known(path: Path, column: str, prefix: str = "", limit: int = 200) -> list[str]:
+    """Distinct values of COLUMN (type or origin) starting with PREFIX, in order.
+
+    Each is looked up in the column's index, so this does not scan the events.
+    """
+    return _peek(path, f"""
+        WITH RECURSIVE found (v) AS (
+            SELECT MIN({column}) FROM events WHERE {column} >= :prefix
+            UNION ALL
+            SELECT (SELECT MIN({column}) FROM events WHERE {column} > v) FROM found
+            WHERE substr(v, 1, length(:prefix)) = :prefix)
+        SELECT v FROM found WHERE substr(v, 1, length(:prefix)) = :prefix LIMIT :limit""",
+                 {"prefix": prefix, "limit": limit})
+
+
+def known_subjects(path: Path, type: str, prefix: str = "", limit: int = 200) -> list[str]:
+    """Distinct subjects of the events of TYPE starting with PREFIX, latest first."""
+    return _peek(path, "SELECT subject FROM events WHERE type = :type AND substr(subject, 1, length(:prefix)) = :prefix"
+                       " GROUP BY subject ORDER BY MAX(rowid) DESC LIMIT :limit",
+                 {"type": type, "prefix": prefix, "limit": limit})

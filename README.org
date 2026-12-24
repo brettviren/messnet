@@ -130,6 +130,11 @@ messnet completions -s zsh -o ~/.zfunc/_messnet
 For zsh, add =~/.zfunc= to =fpath= before =compinit= in =~/.zshrc=.  An existing
 file is only overwritten with =-f/--force=.
 
+Besides commands and options, this completes event types, origins and subjects
+from the store, types that have a schema, peers and their published endpoints,
+network profiles, names of secret files, and values and method numbers for
+=messnet config=.  They are looked up at each TAB, reading local files only.
+
 * Configuration
 
 =messnet config= edits the file: =config set KEY VALUE=, =config add

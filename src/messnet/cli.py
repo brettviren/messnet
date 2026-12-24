@@ -11,7 +11,7 @@ from pathlib import Path
 
 import click
 
-from messnet import claudehook, daemon, daemonize, install, integrate, integrate_claude, lock, logsetup, manager, netdetect, peers, sdnotify, state, subscribe
+from messnet import claudehook, completers, daemon, daemonize, install, integrate, integrate_claude, lock, logsetup, manager, netdetect, peers, sdnotify, state, subscribe
 from messnet.cli_config import config_grp
 from messnet.completions import add_completions
 from messnet.config import config_file, load_config
@@ -67,7 +67,8 @@ def _echo_events(events, fmt: str) -> None:
 @click.option("--db", type=click.Path(dir_okay=False), help="Local SQLite store.")
 @click.option("--state", type=click.Path(file_okay=False), help="Materialized state directory.")
 @click.option("--etc", type=click.Path(file_okay=False), help="Shared peers/networks directory.")
-@click.option("-n", "--network", help="Force a network profile instead of detecting one.")
+@click.option("-n", "--network", shell_complete=completers.complete_network,
+              help="Force a network profile instead of detecting one.")
 @click.option("-v", "--verbose", count=True, help="More logging to stderr (repeatable).")
 @click.pass_context
 def cli(ctx, config_path, node, spool, db, state, etc, network, verbose):
@@ -90,9 +91,10 @@ def cli(ctx, config_path, node, spool, db, state, etc, network, verbose):
 
 
 @cli.command(context_settings=CONTEXT, no_args_is_help=True)
-@click.argument("type", required=False)
+@click.argument("type", required=False, shell_complete=completers.complete_emit_type)
 @click.argument("assignments", nargs=-1)
-@click.option("-s", "--subject", help="Event subject (what within the source it is about).")
+@click.option("-s", "--subject", shell_complete=completers.complete_subject,
+              help="Event subject (what within the source it is about).")
 @click.option("--scope", type=click.Choice(["host", "lan", "all"]), default="all", show_default=True,
               help="How far the event may travel.")
 @click.option("-P", "--producer", default="cli", show_default=True, help="Producer name used in the default source.")
@@ -133,8 +135,10 @@ def emit(ctx, type, assignments, subject, scope, producer, source, data_json, fr
 
 
 @cli.command(context_settings=CONTEXT, no_args_is_help=True)
-@click.option("-t", "--type", "types", multiple=True, help="Type glob, e.g. 'backup.*' (repeatable).")
-@click.option("-o", "--origin", help="Only events from this origin node.")
+@click.option("-t", "--type", "types", multiple=True, shell_complete=completers.complete_type,
+              help="Type glob, e.g. 'backup.*' (repeatable).")
+@click.option("-o", "--origin", shell_complete=completers.complete_origin,
+              help="Only events from this origin node.")
 @click.option("--since", help="Only events newer than an age (30m, 2h, 1d) or ISO time.")
 @click.option("-f", "--follow", is_flag=True, help="Keep printing new events as they arrive.")
 @click.option("--format", "fmt", type=click.Choice(["json", "text"]), default="json", show_default=True)
@@ -173,8 +177,9 @@ def state_grp():
 
 
 @state_grp.command("get", context_settings=CONTEXT)
-@click.argument("types", nargs=-1)
-@click.option("-o", "--origin", help="Only state from this origin node.")
+@click.argument("types", nargs=-1, shell_complete=completers.complete_state_type)
+@click.option("-o", "--origin", shell_complete=completers.complete_state_origin,
+              help="Only state from this origin node.")
 @click.option("--format", "fmt", type=click.Choice(["json", "text"]), default="json", show_default=True)
 @click.pass_context
 def state_get(ctx, types, origin, fmt):
@@ -331,7 +336,7 @@ _keep_opt = click.option("-k", "--keep", is_flag=True, help="Reconnect forever w
 
 
 @connect.command("tcp", context_settings=CONTEXT, no_args_is_help=True)
-@click.argument("addr")
+@click.argument("addr", shell_complete=completers.complete_endpoint("tcp", "addr"))
 @_scope_opt
 @_keep_opt
 @click.pass_context
@@ -341,7 +346,7 @@ def connect_tcp(ctx, addr, scope, keep):
 
 
 @connect.command("ssh", context_settings=CONTEXT, no_args_is_help=True)
-@click.argument("target")
+@click.argument("target", shell_complete=completers.complete_endpoint("ssh", "target"))
 @click.option("--command", help="Remote command (default 'messnet link --stdio').")
 @_scope_opt
 @_keep_opt
@@ -362,9 +367,11 @@ def connect_cmd(ctx, argv, scope, keep):
 
 
 @connect.command("iroh", context_settings=CONTEXT, no_args_is_help=True)
-@click.argument("id")
-@click.option("-a", "--addr", "addrs", multiple=True, help="Direct HOST:PORT address of the peer (repeatable).")
-@click.option("--relay", help="Relay URL the peer uses.")
+@click.argument("id", shell_complete=completers.complete_endpoint("iroh", "id"))
+@click.option("-a", "--addr", "addrs", multiple=True, shell_complete=completers.complete_endpoint("iroh", "addrs"),
+              help="Direct HOST:PORT address of the peer (repeatable).")
+@click.option("--relay", shell_complete=completers.complete_endpoint("iroh", "relay"),
+              help="Relay URL the peer uses.")
 @_scope_opt
 @_keep_opt
 @click.pass_context
@@ -377,12 +384,16 @@ def connect_iroh(ctx, id, addrs, relay, scope, keep):
 
 
 @connect.command("gonc", context_settings=CONTEXT, no_args_is_help=True)
-@click.option("--secret", required=True, help="Secret file name in the local secrets directory.")
+@click.option("--secret", required=True, shell_complete=completers.complete_secret,
+              help="Secret file name in the local secrets directory.")
 @click.option("--mode", type=click.Choice(["tcp", "p2p"]), default="p2p", show_default=True)
-@click.option("--addr", help="tcp mode: the responder's HOST:PORT.")
+@click.option("--addr", shell_complete=completers.complete_endpoint("gonc", "addr"),
+              help="tcp mode: the responder's HOST:PORT.")
 @click.option("--lan", is_flag=True, help="p2p mode: LAN broadcast discovery only.")
-@click.option("--mqttsrv", help="p2p mode: rendezvous MQTT server(s), comma separated.")
-@click.option("--stunsrv", help="p2p mode: STUN server(s), comma separated.")
+@click.option("--mqttsrv", shell_complete=completers.complete_endpoint("gonc", "mqttsrv"),
+              help="p2p mode: rendezvous MQTT server(s), comma separated.")
+@click.option("--stunsrv", shell_complete=completers.complete_endpoint("gonc", "stunsrv"),
+              help="p2p mode: STUN server(s), comma separated.")
 @_scope_opt
 @_keep_opt
 @click.pass_context
@@ -411,12 +422,15 @@ def run(ctx):
 
 
 @cli.command("subscribe", context_settings=CONTEXT)
-@click.option("-t", "--type", "types", multiple=True, help="Type glob, e.g. 'backup.*' (repeatable); default all.")
-@click.option("-o", "--origin", help="Only events from this origin node.")
+@click.option("-t", "--type", "types", multiple=True, shell_complete=completers.complete_type,
+              help="Type glob, e.g. 'backup.*' (repeatable); default all.")
+@click.option("-o", "--origin", shell_complete=completers.complete_origin,
+              help="Only events from this origin node.")
 @click.option("--replay", type=click.IntRange(0), default=0, show_default=True,
               help="First send the last N matching events.")
 @click.option("-n", "--count", type=click.IntRange(1), help="Stop after N events.")
-@click.option("--connect", "target", help="unix:PATH or HOST:PORT of a node's publisher (default: this node's).")
+@click.option("--connect", "target", shell_complete=completers.complete_publisher,
+              help="unix:PATH or HOST:PORT of a node's publisher (default: this node's).")
 @click.option("--format", "fmt", type=click.Choice(["json", "text"]), default="json", show_default=True)
 @click.pass_context
 def subscribe_cmd(ctx, types, origin, replay, count, target, fmt):
@@ -455,7 +469,8 @@ def _live_source(cfg, target, no_live) -> tuple[str | None, Path | None]:
 
 
 @cli.command("tui", context_settings=CONTEXT)
-@click.option("--connect", "target", help="unix:PATH or HOST:PORT of a node's publisher (default: this node's).")
+@click.option("--connect", "target", shell_complete=completers.complete_publisher,
+              help="unix:PATH or HOST:PORT of a node's publisher (default: this node's).")
 @click.option("--no-live", is_flag=True, help="Follow the state files only; do not connect to the node.")
 @click.pass_context
 def tui_cmd(ctx, target, no_live):
@@ -478,7 +493,8 @@ def tui_cmd(ctx, target, no_live):
 @cli.command("web", context_settings=CONTEXT)
 @click.option("--bind", default="127.0.0.1", show_default=True, help="Address to listen on.")
 @click.option("--port", type=click.IntRange(1, 65535), default=8765, show_default=True, help="Port to listen on.")
-@click.option("--connect", "target", help="unix:PATH or HOST:PORT of a node's publisher (default: this node's).")
+@click.option("--connect", "target", shell_complete=completers.complete_publisher,
+              help="unix:PATH or HOST:PORT of a node's publisher (default: this node's).")
 @click.option("--no-live", is_flag=True, help="Follow the state files only; do not connect to the node.")
 @click.pass_context
 def web_cmd(ctx, bind, port, target, no_live):
@@ -610,7 +626,7 @@ def schema_list(ctx):
 
 
 @schema_grp.command("show", context_settings=CONTEXT, no_args_is_help=True)
-@click.argument("type")
+@click.argument("type", shell_complete=completers.complete_schema_type)
 @click.pass_context
 def schema_show(ctx, type):
     """Print the schema of event TYPE."""
@@ -638,8 +654,10 @@ def schema_check(files):
 
 
 @cli.command(context_settings=CONTEXT)
-@click.option("-t", "--type", "types", multiple=True, help="Type glob, e.g. 'backup.*' (repeatable).")
-@click.option("-o", "--origin", help="Only events from this origin node.")
+@click.option("-t", "--type", "types", multiple=True, shell_complete=completers.complete_type,
+              help="Type glob, e.g. 'backup.*' (repeatable).")
+@click.option("-o", "--origin", shell_complete=completers.complete_origin,
+              help="Only events from this origin node.")
 @click.option("--since", help="Only events newer than an age (30m, 2h, 1d) or ISO time.")
 @click.pass_context
 def validate(ctx, types, origin, since):
@@ -720,9 +738,9 @@ def uninstall_cmd(target):
 @click.argument("target", type=click.Choice(list(integrate.TARGETS)))
 @click.option("--status", "show_status", is_flag=True, help="Only report whether TARGET is integrated, and how.")
 @click.option("--remove", is_flag=True, help="Undo the integration.")
-@click.option("--enable", multiple=True, metavar="EVENT",
+@click.option("--enable", multiple=True, metavar="EVENT", shell_complete=completers.complete_enable,
               help="Also announce EVENT, for this run (repeatable); put it in the config to keep it.")
-@click.option("--disable", multiple=True, metavar="EVENT",
+@click.option("--disable", multiple=True, metavar="EVENT", shell_complete=completers.complete_disable,
               help="Do not announce EVENT, for this run (repeatable); put it in the config to keep it.")
 @click.option("--file", "file", type=click.Path(dir_okay=False),
               help="The target's configuration file to edit, instead of its usual one.")

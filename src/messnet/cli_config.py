@@ -4,7 +4,7 @@ import json
 
 import click
 
-from messnet import confedit, daemon, peers
+from messnet import completers, confedit, daemon, peers
 from messnet.config import load_config
 
 CONTEXT = {"help_option_names": ["-h", "--help"]}
@@ -101,7 +101,7 @@ def show(ctx, raw):
 
 @config_grp.command("set", context_settings=CONTEXT, no_args_is_help=True)
 @click.argument("key", type=click.Choice(list(confedit.SCALARS)))
-@click.argument("value")
+@click.argument("value", shell_complete=completers.complete_setting)
 @click.pass_context
 def set_cmd(ctx, key, value):
     """Set KEY to VALUE (directories are created; peers: "*" or a,b,c)."""
@@ -119,7 +119,8 @@ def unset_cmd(ctx, key):
 
 
 @config_grp.command("methods", context_settings=CONTEXT)
-@click.option("--host", help="Another node (default: this node).")
+@click.option("--host", shell_complete=completers.complete_peer,
+              help="Another node (default: this node).")
 @click.pass_context
 def methods(ctx, host):
     """Show connectivity methods of this node or of --host NODE."""
@@ -132,7 +133,8 @@ def methods(ctx, host):
 
 
 @config_grp.group("add", context_settings=CONTEXT, no_args_is_help=True)
-@click.option("--host", help="Add a way for this node to reach NODE instead of advertising.")
+@click.option("--host", shell_complete=completers.complete_peer,
+              help="Add a way for this node to reach NODE instead of advertising.")
 @click.pass_context
 def add(ctx, host):
     """Add a connectivity method (see 'messnet config -h')."""
@@ -141,7 +143,8 @@ def add(ctx, host):
 
 _scope = click.option("--scope", type=click.Choice(["all", "lan"]), default="all", show_default=True,
                       help="Widest event scope over this method.")
-_nets = click.option("--networks", help="Only usable on these network profiles (comma list).")
+_nets = click.option("--networks", shell_complete=completers.complete_networks,
+                     help="Only usable on these network profiles (comma list).")
 _ts = click.option("--tailscale", is_flag=True, help="Only usable by dialers with tailscale up.")
 
 
@@ -162,7 +165,7 @@ def _add(ctx, kind: str, fields: dict) -> None:
 
 
 @add.command("tcp", context_settings=CONTEXT, no_args_is_help=True)
-@click.argument("addr")
+@click.argument("addr", shell_complete=completers.complete_endpoint("tcp", "addr"))
 @click.option("--listen", help="Local HOST:PORT to listen on (default: ADDR).")
 @_scope
 @_nets
@@ -179,7 +182,7 @@ def add_tcp(ctx, addr, listen, scope, networks, tailscale):
 
 
 @add.command("ssh", context_settings=CONTEXT, no_args_is_help=True)
-@click.argument("target")
+@click.argument("target", shell_complete=completers.complete_endpoint("ssh", "target"))
 @click.option("--command", help="Remote command (default 'messnet link --stdio').")
 @_scope
 @_nets
@@ -207,10 +210,13 @@ def add_cmd(ctx, argv, scope, networks, tailscale):
 
 
 @add.command("iroh", context_settings=CONTEXT)
-@click.option("-a", "--addr", "addrs", multiple=True, help="Direct HOST:PORT (UDP) peers dial (repeatable).")
+@click.option("-a", "--addr", "addrs", multiple=True, shell_complete=completers.complete_endpoint("iroh", "addrs"),
+              help="Direct HOST:PORT (UDP) peers dial (repeatable).")
 @click.option("--bind", help="This node: local HOST:PORT for the iroh endpoint (fix the port).")
-@click.option("--relay", "relays", multiple=True, help="Self-hosted relay URL (repeatable).")
-@click.option("--id", "node_id", help="With --host: the node's id (default: from its peer file).")
+@click.option("--relay", "relays", multiple=True, shell_complete=completers.complete_endpoint("iroh", "relay"),
+              help="Self-hosted relay URL (repeatable).")
+@click.option("--id", "node_id", shell_complete=completers.complete_endpoint("iroh", "id"),
+              help="With --host: the node's id (default: from its peer file).")
 @_scope
 @_nets
 @_ts
@@ -231,14 +237,18 @@ def add_iroh(ctx, addrs, bind, relays, node_id, scope, networks, tailscale):
 
 
 @add.command("gonc", context_settings=CONTEXT, no_args_is_help=True)
-@click.option("--secret", help="Secret file name in the local secrets directory.")
+@click.option("--secret", shell_complete=completers.complete_secret,
+              help="Secret file name in the local secrets directory.")
 @click.option("--new-secret", help="Create a new strong secret with this name and use it.")
 @click.option("--mode", type=click.Choice(["tcp", "p2p"]), default="p2p", show_default=True)
-@click.option("--addr", help="tcp mode: HOST:PORT peers dial.")
+@click.option("--addr", shell_complete=completers.complete_endpoint("gonc", "addr"),
+              help="tcp mode: HOST:PORT peers dial.")
 @click.option("--listen", help="tcp mode, this node: local HOST:PORT the responder listens on.")
 @click.option("--lan", is_flag=True, help="p2p: LAN broadcast discovery only.")
-@click.option("--mqttsrv", help="p2p: self-hosted rendezvous MQTT server(s).")
-@click.option("--stunsrv", help="p2p: self-hosted STUN server(s).")
+@click.option("--mqttsrv", shell_complete=completers.complete_endpoint("gonc", "mqttsrv"),
+              help="p2p: self-hosted rendezvous MQTT server(s).")
+@click.option("--stunsrv", shell_complete=completers.complete_endpoint("gonc", "stunsrv"),
+              help="p2p: self-hosted STUN server(s).")
 @_scope
 @_nets
 @_ts
@@ -267,9 +277,10 @@ def add_gonc(ctx, secret, new_secret, mode, addr, listen, lan, mqttsrv, stunsrv,
 
 @config_grp.command("remove", context_settings=CONTEXT, no_args_is_help=True)
 @click.argument("kind", type=click.Choice(["tcp", "ssh", "cmd", "iroh", "gonc"]))
-@click.argument("number", type=int, required=False)
+@click.argument("number", type=int, required=False, shell_complete=completers.complete_method)
 @click.option("--all", "remove_all", is_flag=True, help="Remove every method of KIND.")
-@click.option("--host", help="Remove this node's links to NODE instead.")
+@click.option("--host", shell_complete=completers.complete_linked_peer,
+              help="Remove this node's links to NODE instead.")
 @click.pass_context
 def remove(ctx, kind, number, remove_all, host):
     """Remove method NUMBER (see 'methods') of KIND, or --all of them."""
