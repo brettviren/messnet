@@ -13,6 +13,7 @@ import click
 
 from messnet import claudehook, daemon, daemonize, install, integrate, integrate_claude, lock, logsetup, manager, netdetect, peers, sdnotify, state, subscribe
 from messnet.cli_config import config_grp
+from messnet.completions import add_completions
 from messnet.config import config_file, load_config
 from messnet.event import EventError, default_source, dumps, parse_assignments
 from messnet.filters import parse_since
@@ -76,6 +77,8 @@ def cli(ctx, config_path, node, spool, db, state, etc, network, verbose):
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
         ctx.exit()
+    if ctx.invoked_subcommand == "completions":
+        return  # needs no config, so works even when the config is broken
     ctx.meta["config_file"] = config_file(config_path)
     ctx.meta["global_opts"] = dict(config_path=config_path, node=node, spool=spool, db=db, state=state,
                                    etc=etc, network=network)
@@ -789,3 +792,4 @@ def hook_claude(ctx):
 
 
 cli.add_command(config_grp)
+add_completions(cli, "messnet")

@@ -118,6 +118,18 @@ messnet prune --before 180d --spool
 messnet rebuild --yes          # rebuild the store from the spools
 #+end_example
 
+* Shell completion
+
+#+begin_example
+messnet completions                  # print code for the current shell
+messnet completions -s fish          # ... for a given shell (bash, zsh, fish, powershell)
+messnet completions -i               # install it where the shell finds it (bash, fish)
+messnet completions -s zsh -o ~/.zfunc/_messnet
+#+end_example
+
+For zsh, add =~/.zfunc= to =fpath= before =compinit= in =~/.zshrc=.  An existing
+file is only overwritten with =-f/--force=.
+
 * Configuration
 
 =messnet config= edits the file: =config set KEY VALUE=, =config add
