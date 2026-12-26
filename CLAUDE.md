@@ -33,21 +33,20 @@ messnet follows freedesktop's XDG convention to locate configuration files, hold
 Use `git` freely to commit work locally as logical units are completed. Never push to a remote without an explicit user request.
 
 <!-- BEGIN KATA (managed by `kata init --with-agents`) -->
-Use kata for requested changes, not questions, explanations, or reviews that
-change nothing.
+Use kata for changes, not questions, explanations, or no-change reviews.
 
 Before a change, search for an issue:
 
     kata search "<one or two distinctive words>" --agent
 
-Search matches every word. Reuse an open issue, or create one:
+Search matches every word. Reuse an open issue or create one:
 
     kata create "<title>" --body "<what and why>" --idempotency-key <key> --agent
 
-Labels p0 through p4 and labels starting with priority: are rejected; use --priority.
+Use --priority, not p0-p4 or priority: labels.
 
-If create reports a look-alike, reuse it unless the work differs (--force-new).
-Link related work with --related <ref>, or its parent with --parent <ref>.
+Reuse look-alikes unless the work differs (--force-new).
+Link related work with --related <ref> or its parent with --parent <ref>.
 
 Claim before you work:
 
@@ -56,9 +55,8 @@ Claim before you work:
 Renew before expiry by claiming again with --ttl, without --if-unowned.
 When asked only to record something, create the issue and stop.
 
-Comment only with findings a later reader needs. Pass the text through a
-quoted heredoc so the shell leaves backticks and $ alone; replies such as
---reply c:<id> take --body-stdin too:
+Comment only with findings a later reader needs. Use a quoted heredoc;
+replies such as --reply c:<id> take --body-stdin too:
 
     kata comment <ref> --body-stdin --agent <<-'EOF'
 	<finding>
@@ -69,6 +67,9 @@ live status in work.attention_msg and an open PR's URL in work.pr_url:
 
     kata meta set <ref> work.attention_msg "<what remains>"
     kata meta set <ref> work.pr_url <url>
+
+Before replacing the URL, clear work.pr_state. The tool with forge access
+records open (including draft and queued PRs), merged, or closed.
 
 A PR that is open and not merged is unfinished. If you stop before the work is
 done, leave the issue open, update work.attention and work.attention_msg, and
@@ -82,7 +83,7 @@ For work without a PR:
 
     kata close <ref> --done --message "<what changed and how you verified it>" --test "<command>" --agent
 
-Never run kata delete or kata purge unless the user asks for that exact action.
+Run kata delete or kata purge only when the user asks for that exact action.
 
 For subagents, inboxes, attention signals, scheduling, and relationship rules,
 run kata quickstart.
